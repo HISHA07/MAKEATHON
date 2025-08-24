@@ -1,0 +1,481 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>NAVIGO – </title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Leaflet (OpenStreetMap) -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <!-- Icons -->
+  <script src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.js"></script>
+  <style>
+    /* Full-height map */
+    #map { height: 480px; }
+    /* Simple keyframe for shimmer loading */
+    .shimmer { background: linear-gradient(90deg, #eee 25%, #f5f5f5 37%, #eee 63%); background-size: 400% 100%; animation: shimmer 1.4s ease infinite; }
+    @keyframes shimmer { 0%{background-position: 100% 0} 100%{background-position: -100% 0} }
+  </style>
+</head>
+<body class="bg-gray-50 text-gray-900">
+  <!-- Header -->
+  <header class="sticky top-0 z-20 bg-white/80 backdrop-blur border-b">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex items-center gap-3">
+      
+
+      <div>
+        <h1 class="text-xl font-semibold leading-tight">NAVIGO <span class="text-sm align-top font-medium text-indigo-600">-Networked Advanced Vehicle Information & Guidance Optimizer</span></h1>
+       
+      </div>
+      <div class="ml-auto flex items-center gap-2">
+        <button id="btnDemo" class="px-3 py-1.5 rounded-xl bg-indigo-600 text-white text-sm hover:bg-indigo-700">Start Demo</button>
+        <button id="btnReset" class="px-3 py-1.5 rounded-xl bg-gray-200 text-gray-800 text-sm hover:bg-gray-300">Reset</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main -->
+  <main class="max-w-7xl mx-auto px-4 py-6">
+    <!-- Tabs -->
+    <div class="flex gap-2 mb-4">
+      <button data-tab="tab-user" class="tab-btn px-4 py-2 rounded-2xl bg-indigo-600 text-white text-sm">User App</button>
+      <button data-tab="tab-display" class="tab-btn px-4 py-2 rounded-2xl bg-white border text-sm">Bus Stop Display</button>
+      
+    </div>
+
+    <!-- USER APP TAB -->
+    <section id="tab-user" class="tab active grid md:grid-cols-3 gap-4">
+      <!-- Left: Controls & Cards -->
+      <div class="space-y-4">
+        <!-- Search Card -->
+        <div class="bg-white rounded-2xl shadow p-4">
+          <h2 class="font-semibold mb-3">Plan your trip</h2>
+          <div class="grid grid-cols-1 gap-3">
+            <div>
+              <label class="text-xs text-gray-500">From</label>
+              <input id="inpFrom" list="stops" class="w-full mt-1 px-3 py-2 rounded-xl border focus:outline-none focus:ring-2 focus:ring-indigo-500" placeholder="e.g., State Bank" />
+            </div>
+            <div>
+              <label class="text-xs text-gray-500">To</label>
+              <input id="inpTo" list="stops" class="w-full mt-1 px-3 py-2 rounded-xl border focus:outline-none focus:ring-2 focus:ring-indigo-500" placeholder="e.g., Infosys Kottara" />
+            </div>
+            <datalist id="stops"></datalist>
+            <div class="flex gap-2">
+              <button id="btnFindRoutes" class="flex-1 px-3 py-2 rounded-xl bg-indigo-600 text-white text-sm hover:bg-indigo-700">Find Routes</button>
+              <button id="btnClear" class="px-3 py-2 rounded-xl bg-gray-100 text-sm">Clear</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- ETA Card -->
+        <div class="bg-white rounded-2xl shadow p-4">
+          <h2 class="font-semibold mb-3">Nearest buses & ETA</h2>
+          <div id="etaList" class="space-y-2 text-sm">
+            <div class="p-3 rounded-xl border shimmer"></div>
+            <div class="p-3 rounded-xl border shimmer"></div>
+            <div class="p-3 rounded-xl border shimmer"></div>
+          </div>
+        </div>
+
+        <!-- Routes Card -->
+        <div class="bg-white rounded-2xl shadow p-4">
+          <h2 class="font-semibold mb-3">Suggested routes</h2>
+          <div id="routesList" class="space-y-2 text-sm text-gray-700">
+            <p class="text-gray-500">Enter From and To, then click <span class="font-medium">Find Routes</span>.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Map -->
+      <div class="md:col-span-2 bg-white rounded-2xl shadow overflow-hidden">
+        <div id="map"></div>
+        <div class="p-3 border-t text-xs text-gray-500 flex items-center justify-between">
+          <div>OpenStreetMap + Leaflet • Demo data only</div>
+          <div id="status" class="text-gray-600">Idle</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- BUS STOP DISPLAY TAB -->
+    <section id="tab-display" class="tab hidden">
+      <div class="bg-black text-white rounded-2xl shadow p-4 md:p-6">
+        <div class="flex items-center gap-3 mb-4">
+          <div class="w-12 h-12 rounded-2xl bg-indigo-600 grid place-items-center font-bold">N</div>
+          <div>
+            <div class="text-2xl md:text-3xl font-semibold leading-tight">NAVIGO – Next Arrivals</div>
+            <div class="text-sm text-gray-300">Live at: <span id="displayStopName" class="font-medium">State Bank Bus Stand</span></div>
+          </div>
+          <div class="ml-auto text-right text-gray-300 text-sm">
+            <div id="clock">--:--:--</div>
+            <div class="text-xs">Demo feed</div>
+          </div>
+        </div>
+        <div id="displayTable" class="grid grid-cols-6 gap-2 text-sm md:text-base">
+          <div class="col-span-2 font-semibold text-gray-300">Route</div>
+          <div class="font-semibold text-gray-300">Bus #</div>
+          <div class="font-semibold text-gray-300">Distance</div>
+          <div class="font-semibold text-gray-300">ETA</div>
+          <div class="font-semibold text-gray-300">Status</div>
+          <!-- rows injected here -->
+        </div>
+      </div>
+    </section>
+
+   
+
+  </main>
+
+  <script>
+    // =============================
+    // MOCK DATA (Mangaluru region)
+    // =============================
+    const STOPS = [
+      { id: 'SB', name: 'State Bank', lat: 12.8699, lng: 74.8420 },
+      { id: 'KS', name: 'KSRTC Bus Stand', lat: 12.8768, lng: 74.8580 },
+      { id: 'LH', name: 'Lalbagh', lat: 12.8877, lng: 74.8426 },
+      { id: 'PU', name: 'PVS Circle', lat: 12.8849, lng: 74.8400 },
+      { id: 'KD', name: 'Kadri Park', lat: 12.8799, lng: 74.8537 },
+      { id: 'KF', name: 'Kottara Chowki', lat: 12.9101, lng: 74.8257 },
+      { id: 'IK', name: 'Infosys Kottara', lat: 12.9341, lng: 74.8099 },
+      { id: 'SU', name: 'Surathkal', lat: 12.9801, lng: 74.8072 },
+    ];
+
+    // Two sample routes (as sequences of stop IDs)
+    const ROUTES = [
+      {
+        id: 'R21', name: 'State Bank ↔ Infosys Kottara', color: '#4f46e5',
+        stops: ['SB', 'PU', 'KD', 'KF', 'IK']
+      },
+      {
+        id: 'R15', name: 'KSRTC ↔ Surathkal', color: '#16a34a',
+        stops: ['KS', 'PU', 'LH', 'KF', 'SU']
+      }
+    ];
+
+    // Buses running (each bus binds to a route and moves along its polyline)
+    let BUSES = [
+      { id: '21-A', route: 'R21', progress: 0.1, speedKmh: 24 },
+      { id: '21-B', route: 'R21', progress: 0.55, speedKmh: 22 },
+      { id: '15-A', route: 'R15', progress: 0.25, speedKmh: 26 },
+      { id: '15-B', route: 'R15', progress: 0.78, speedKmh: 20 },
+    ];
+
+    // Build stop lookup + datalist
+    const stopById = Object.fromEntries(STOPS.map(s => [s.id, s]));
+    const stopByName = Object.fromEntries(STOPS.map(s => [s.name.toLowerCase(), s]));
+    const dl = document.getElementById('stops');
+    STOPS.forEach(s => { const o = document.createElement('option'); o.value = s.name; dl.appendChild(o); });
+
+    // =============================
+    // MAP INIT
+    // =============================
+    const map = L.map('map', { zoomControl: true }).setView([12.884, 74.842], 12);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '&copy; OpenStreetMap'
+    }).addTo(map);
+
+    // Draw polylines for routes and add stop markers
+    const routePolylines = {};
+    const stopMarkers = {};
+
+    function routeToLatLngs(route) {
+      return route.stops.map(id => [stopById[id].lat, stopById[id].lng]);
+    }
+
+    ROUTES.forEach(r => {
+      const latlngs = routeToLatLngs(r);
+      routePolylines[r.id] = L.polyline(latlngs, { color: r.color, weight: 4, opacity: 0.6 }).addTo(map);
+    });
+
+    STOPS.forEach(s => {
+      stopMarkers[s.id] = L.marker([s.lat, s.lng], { title: s.name }).addTo(map).bindTooltip(s.name);
+    });
+
+    // Bus markers
+    const busMarkers = {};
+
+    function interpolatePoint(latlngs, t) {
+      // t in [0,1] along the multi-segment polyline
+      // Compute total length, find segment containing t, then interpolate
+      const dists = [];
+      let total = 0;
+      for (let i=0;i<latlngs.length-1;i++) {
+        const d = haversine(latlngs[i][0], latlngs[i][1], latlngs[i+1][0], latlngs[i+1][1]);
+        dists.push(d); total += d;
+      }
+      if (total === 0) return latlngs[0];
+      let target = t * total;
+      for (let i=0;i<dists.length;i++) {
+        if (target <= dists[i]) {
+          const f = target / dists[i];
+          const [lat1,lng1] = latlngs[i];
+          const [lat2,lng2] = latlngs[i+1];
+          return [lat1 + (lat2-lat1)*f, lng1 + (lng2-lng1)*f];
+        } else { target -= dists[i]; }
+      }
+      return latlngs[latlngs.length-1];
+    }
+
+    function ensureBusMarkers() {
+      BUSES.forEach(b => {
+        if (!busMarkers[b.id]) {
+          const r = ROUTES.find(x => x.id === b.route);
+          const pos = interpolatePoint(routeToLatLngs(r), b.progress);
+          busMarkers[b.id] = L.marker(pos, { title: `${b.id} (${r.name})` }).addTo(map);
+        }
+      });
+    }
+
+    ensureBusMarkers();
+
+    // =============================
+    // UTILS
+    // =============================
+    function haversine(lat1, lon1, lat2, lon2) {
+      const R = 6371; // km
+      const toRad = d => d * Math.PI/180;
+      const dLat = toRad(lat2-lat1), dLon = toRad(lon2-lon1);
+      const a = Math.sin(dLat/2)**2 + Math.cos(toRad(lat1))*Math.cos(toRad(lat2))*Math.sin(dLon/2)**2;
+      const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+      return R * c; // km
+    }
+
+    function kmToEtaMins(km, speedKmh) {
+      if (speedKmh <= 0) return Infinity;
+      return Math.round((km / speedKmh) * 60);
+    }
+
+    function fmtKm(km) { return km < 1 ? `${Math.round(km*1000)} m` : `${km.toFixed(1)} km`; }
+
+    function byDistance(a,b){return a.km - b.km}
+
+    function nowHHMMSS(){ const d=new Date(); return d.toLocaleTimeString(); }
+
+    // =============================
+    // DEMO LOOP (simulates movement)
+    // =============================
+    let timer = null;
+
+    function step(dtSeconds=1) {
+      BUSES.forEach(b => {
+        // progress is [0..1] looped; speed along polyline estimated
+        const r = ROUTES.find(x => x.id === b.route);
+        const latlngs = routeToLatLngs(r);
+        // Approx route length
+        let lengthKm = 0; for (let i=0;i<latlngs.length-1;i++) lengthKm += haversine(latlngs[i][0], latlngs[i][1], latlngs[i+1][0], latlngs[i+1][1]);
+        const kmPerSec = b.speedKmh / 3600;
+        const dp = (kmPerSec * dtSeconds) / Math.max(0.001, lengthKm);
+        b.progress = (b.progress + dp) % 1;
+        const pos = interpolatePoint(latlngs, b.progress);
+        busMarkers[b.id].setLatLng(pos);
+      });
+      renderETA();
+      renderDisplay();
+      document.getElementById('status').textContent = `Live · ${nowHHMMSS()}`;
+    }
+
+    document.getElementById('btnDemo').addEventListener('click', () => {
+      if (timer) return; // already running
+      timer = setInterval(() => step(1), 1000);
+    });
+
+    document.getElementById('btnReset').addEventListener('click', () => {
+      if (timer) { clearInterval(timer); timer = null; }
+      document.getElementById('status').textContent = 'Idle';
+    });
+
+    // =============================
+    // ETA PANEL (nearest buses to selected FROM stop)
+    // =============================
+    function getLatLngOfStopName(name){ if(!name) return null; const s=stopByName[name.toLowerCase()]; return s? [s.lat,s.lng] : null; }
+
+    function renderETA(){
+      const container = document.getElementById('etaList');
+      container.innerHTML = '';
+      const fromName = document.getElementById('inpFrom').value;
+      const origin = getLatLngOfStopName(fromName) || [STOPS[0].lat, STOPS[0].lng];
+      const items = BUSES.map(b => {
+        const r = ROUTES.find(x=>x.id===b.route);
+        const pos = busMarkers[b.id].getLatLng();
+        const km = haversine(origin[0], origin[1], pos.lat, pos.lng);
+        const eta = kmToEtaMins(km, b.speedKmh);
+        return { bus: b.id, route: r.id, routeName: r.name, km, eta };
+      }).sort(byDistance).slice(0,4);
+
+      items.forEach(it => {
+        const row = document.createElement('div');
+        row.className = 'p-3 rounded-xl border flex items-center gap-3';
+        row.innerHTML = `
+          <div class="w-8 h-8 rounded-lg bg-indigo-600 text-white grid place-items-center text-xs font-bold">${it.route}</div>
+          <div class="flex-1">
+            <div class="text-sm font-medium">Bus ${it.bus} <span class="text-gray-500 font-normal">· ${it.routeName}</span></div>
+            <div class="text-xs text-gray-500">${fmtKm(it.km)} away</div>
+          </div>
+          <div class="text-right">
+            <div class="text-sm font-semibold">${isFinite(it.eta)? it.eta+' min' : '—'}</div>
+            <div class="text-xs text-gray-500">ETA</div>
+          </div>`;
+        container.appendChild(row);
+      });
+    }
+
+    // =============================
+    // ROUTE SUGGESTIONS (direct + connecting)
+    // =============================
+    function findDirectRoutes(fromId, toId){
+      const results = [];
+      ROUTES.forEach(r => {
+        const idxFrom = r.stops.indexOf(fromId);
+        const idxTo = r.stops.indexOf(toId);
+        if (idxFrom !== -1 && idxTo !== -1 && idxFrom < idxTo) {
+          results.push({ type:'direct', route: r, hops: [fromId, toId] });
+        }
+      });
+      return results;
+    }
+
+    function findConnectingRoutes(fromId, toId){
+      const results = [];
+      ROUTES.forEach(r1 => {
+        ROUTES.forEach(r2 => {
+          if (r1.id === r2.id) return;
+          r1.stops.forEach(s1 => {
+            if (r2.stops.includes(s1)) { // interchange stop
+              const hasFrom = r1.stops.includes(fromId);
+              const hasTo   = r2.stops.includes(toId);
+              const validOrder = r1.stops.indexOf(fromId) < r1.stops.indexOf(s1) && r2.stops.indexOf(s1) < r2.stops.indexOf(toId);
+              if (hasFrom && hasTo && validOrder) {
+                results.push({ type:'connect', routes:[r1, r2], interchange: s1, hops:[fromId, s1, toId] });
+              }
+            }
+          })
+        })
+      })
+      return results;
+    }
+
+    function renderRoutes(){
+      const fromName = document.getElementById('inpFrom').value.trim();
+      const toName   = document.getElementById('inpTo').value.trim();
+      const panel = document.getElementById('routesList');
+      panel.innerHTML = '';
+      const from = stopByName[fromName.toLowerCase()];
+      const to   = stopByName[toName.toLowerCase()];
+      if (!from || !to) { panel.innerHTML = '<p class="text-gray-500">Please select valid stops from the list.</p>'; return; }
+
+      const direct = findDirectRoutes(from.id, to.id);
+      const connect = findConnectingRoutes(from.id, to.id);
+
+      if (direct.length === 0 && connect.length === 0){
+        panel.innerHTML = '<p class="text-gray-500">No routes found in demo data. (Try: From <b>State Bank</b> to <b>Infosys Kottara</b> or From <b>KSRTC Bus Stand</b> to <b>Surathkal</b>)</p>';
+        return;
+      }
+
+      direct.forEach(d => {
+        const el = document.createElement('div');
+        el.className = 'p-3 rounded-xl border';
+        el.innerHTML = `<div class="text-sm font-medium">Direct via <span class="text-indigo-700">${d.route.name}</span></div>
+                        <div class="text-xs text-gray-500">Board at <b>${from.name}</b> → Alight at <b>${to.name}</b></div>`;
+        panel.appendChild(el);
+      });
+
+      connect.forEach(c => {
+        const sInt = stopById[c.interchange];
+        const el = document.createElement('div');
+        el.className = 'p-3 rounded-xl border';
+        el.innerHTML = `<div class="text-sm font-medium">Connect: <span class="text-indigo-700">${c.routes[0].name}</span> → <span class="text-green-700">${c.routes[1].name}</span></div>
+                        <div class="text-xs text-gray-500">Board at <b>${from.name}</b>, change at <b>${sInt.name}</b>, then to <b>${to.name}</b></div>`;
+        panel.appendChild(el);
+      });
+
+      // Zoom map to show relevant polylines & stops
+      const bounds = [];
+      [from.id, to.id].forEach(id => bounds.push([stopById[id].lat, stopById[id].lng]));
+      map.fitBounds(bounds, { padding: [40, 40] });
+    }
+
+    document.getElementById('btnFindRoutes').addEventListener('click', renderRoutes);
+    document.getElementById('btnClear').addEventListener('click', () => {
+      document.getElementById('inpFrom').value='';
+      document.getElementById('inpTo').value='';
+      document.getElementById('routesList').innerHTML = '<p class="text-gray-500">Enter From and To, then click <span class="font-medium">Find Routes</span>.</p>';
+    });
+
+    // =============================
+    // BUS-STOP DISPLAY ROLLUP
+    // =============================
+    const displayStop = 'SB'; // State Bank in demo
+
+    function renderDisplay(){
+      const table = document.getElementById('displayTable');
+      document.getElementById('displayStopName').textContent = stopById[displayStop].name + ' Bus Stand';
+
+      // compute nearest buses approaching the display stop
+      const origin = [stopById[displayStop].lat, stopById[displayStop].lng];
+      const rows = BUSES.map(b => {
+        const r = ROUTES.find(x=>x.id===b.route);
+        const pos = busMarkers[b.id].getLatLng();
+        const km = haversine(origin[0], origin[1], pos.lat, pos.lng);
+        const eta = kmToEtaMins(km, b.speedKmh);
+        const status = eta <= 1 ? 'Arriving' : (eta <= 5 ? 'Approaching' : 'On the way');
+        return { route:r.name, routeId:r.id, bus:b.id, km, eta, status };
+      }).sort(byDistance).slice(0,6);
+
+      // Clear previous rows
+      table.querySelectorAll('.display-row').forEach(n => n.remove());
+
+      rows.forEach(r => {
+        const mk = (txt, cls='') => { const d=document.createElement('div'); d.className = 'display-row ' + cls + ' py-2 border-t border-white/10'; d.textContent = txt; return d; };
+        table.appendChild(mk(r.route, 'col-span-2'));
+        table.appendChild(mk(r.bus));
+        table.appendChild(mk(fmtKm(r.km)));
+        table.appendChild(mk(isFinite(r.eta)? r.eta+' min' : '—'));
+        const st = document.createElement('div'); st.className='display-row py-2 border-t border-white/10';
+        st.innerHTML = `<span class="px-2 py-0.5 rounded-lg text-xs ${r.status==='Arriving'?'bg-green-600':'bg-yellow-600'}">${r.status}</span>`;
+        table.appendChild(st);
+      });
+    }
+
+    // Real-time clock in display
+    setInterval(() => { document.getElementById('clock').textContent = nowHHMMSS(); }, 1000);
+
+    // Initial render
+    renderETA();
+    renderDisplay();
+
+    // =============================
+    // TABS
+    // =============================
+    const tabBtns = document.querySelectorAll('.tab-btn');
+    tabBtns.forEach(btn => btn.addEventListener('click', () => {
+      const target = btn.getAttribute('data-tab');
+      document.querySelectorAll('.tab').forEach(t => t.classList.add('hidden'));
+      document.getElementById(target).classList.remove('hidden');
+      tabBtns.forEach(b => b.className = 'tab-btn px-4 py-2 rounded-2xl bg-white border text-sm');
+      btn.className = 'tab-btn px-4 py-2 rounded-2xl bg-indigo-600 text-white text-sm';
+    }));
+
+    // =============================
+    // INTEGRATION HOOKS (replace with real API)
+    // =============================
+    // TODO: integrate FastAPI – sample payload shapes
+    // 1) Fetch live buses
+    // fetch('/api/buses').then(r=>r.json()).then(list => BUSES = list)
+    // expected item: { id, route, lat, lng, speedKmh } (if you send absolute lat/lng)
+    // or keep progress if server computes along a GTFS polyline
+
+    // 2) Fetch routes & stops
+    // fetch('/api/routes').then(r=>r.json()).then(data => ROUTES = data.routes)
+    // fetch('/api/stops').then(r=>r.json()).then(data => STOPS = data.stops)
+
+    // 3) Sockets for real-time
+    // const ws = new WebSocket('wss://server/live'); ws.onmessage = (e)=>{ const update = JSON.parse(e.data); /* update marker positions */ }
+  </script>
+</body>
+</html>
+
+
+
